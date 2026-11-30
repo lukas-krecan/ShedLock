@@ -9,6 +9,7 @@ import net.javacrumbs.shedlock.core.LockProvider;
  */
 @SuppressWarnings("DefaultPackage")
 public class QuarkusProdConfig {
+    @SuppressWarnings("removal")
     @Produces
     @Singleton
     @DefaultBean
