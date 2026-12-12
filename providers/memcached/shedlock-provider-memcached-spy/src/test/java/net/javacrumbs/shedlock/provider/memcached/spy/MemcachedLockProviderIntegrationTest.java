@@ -21,6 +21,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
+@SuppressWarnings("removal")
 public class MemcachedLockProviderIntegrationTest extends AbstractLockProviderIntegrationTest {
 
     @Container

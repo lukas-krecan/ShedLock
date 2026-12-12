@@ -13,7 +13,6 @@
  */
 package net.javacrumbs.shedlock.provider.ignite;
 
-import static net.javacrumbs.shedlock.provider.ignite.IgniteLockProvider.DEFAULT_SHEDLOCK_CACHE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -34,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Test for {@link IgniteLockProvider}. */
+@SuppressWarnings("removal")
 public class IgniteLockProviderTest extends AbstractExtensibleLockProviderIntegrationTest {
     private static Ignite ignite;
     private static KeyValueView<String, LockValue> keyValueView;
@@ -60,18 +60,19 @@ public class IgniteLockProviderTest extends AbstractExtensibleLockProviderIntegr
 
             ignite = node.api();
 
-            Table table = ignite.tables().table(DEFAULT_SHEDLOCK_CACHE_NAME);
+            String shedlockCacheName = IgniteLockProvider.DEFAULT_SHEDLOCK_CACHE_NAME;
+            Table table = ignite.tables().table(shedlockCacheName);
             if (table == null) {
                 ignite.sql()
                         .execute(
                                 null,
-                                "CREATE TABLE IF NOT EXISTS " + DEFAULT_SHEDLOCK_CACHE_NAME + " ("
+                                "CREATE TABLE IF NOT EXISTS " + shedlockCacheName + " ("
                                         + "name VARCHAR PRIMARY KEY, "
                                         + "locked_at TIMESTAMP, "
                                         + "lock_until TIMESTAMP, "
                                         + "locked_by VARCHAR"
                                         + ")");
-                table = ignite.tables().table(DEFAULT_SHEDLOCK_CACHE_NAME);
+                table = ignite.tables().table(shedlockCacheName);
             }
             keyValueView = table.keyValueView(String.class, LockValue.class);
         } catch (Throwable e) {
@@ -88,7 +89,7 @@ public class IgniteLockProviderTest extends AbstractExtensibleLockProviderIntegr
 
     @BeforeEach
     public void cleanDb() {
-        ignite.sql().execute(null, "DELETE FROM " + DEFAULT_SHEDLOCK_CACHE_NAME);
+        ignite.sql().execute(null, "DELETE FROM " + IgniteLockProvider.DEFAULT_SHEDLOCK_CACHE_NAME);
     }
 
     @Override
