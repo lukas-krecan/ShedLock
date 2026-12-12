@@ -20,7 +20,9 @@ import net.spy.memcached.util.StringUtils;
  * Lock Provider for Memcached
  *
  * @see <a href="https://memcached.org/">memcached</a>
+ * @deprecated spymemcached is not maintained anymore
  */
+@Deprecated(forRemoval = true)
 public class MemcachedLockProvider implements LockProvider {
 
     /** KEY PREFIX */

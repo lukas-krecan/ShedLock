@@ -62,7 +62,9 @@ import org.apache.ignite.table.mapper.Mapper;
  * {@link KeyValueView#replace} to set lockUntil to
  * {@link LockConfiguration#getUnlockTime}.
  * </ol>
+ * @deprecated Ignite 3 is not actively maintained
  */
+@Deprecated(forRemoval = true)
 public class IgniteLockProvider implements ExtensibleLockProvider {
     /** Default ShedLock cache name. */
     public static final String DEFAULT_SHEDLOCK_CACHE_NAME = "shedLock";
