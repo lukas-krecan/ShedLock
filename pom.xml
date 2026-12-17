@@ -93,7 +93,7 @@
         <mockito.ver>5.25.0</mockito.ver>
         <slf4j.ver>2.0.20</slf4j.ver>
         <fork.count>1</fork.count>
-        <surefire.version>3.6.1</surefire.version>
+        <surefire.version>3.7.0</surefire.version>
     </properties>
     <build>
         <pluginManagement>
