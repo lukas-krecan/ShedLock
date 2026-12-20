@@ -31,7 +31,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.expression.BeanFactoryAccessor;
+import org.springframework.context.expression.BeanFactoryResolver;
 import org.springframework.context.expression.MethodBasedEvaluationContext;
 import org.springframework.core.KotlinDetector;
 import org.springframework.core.KotlinReflectionParameterNameDiscoverer;
@@ -94,6 +96,9 @@ class SpringLockConfigurationExtractor implements ExtendedLockConfigurationExtra
         this.embeddedValueResolver = embeddedValueResolver;
         this.beanFactory = beanFactory;
         originalEvaluationContext.addPropertyAccessor(new BeanFactoryAccessor());
+        if (beanFactory != null) {
+            originalEvaluationContext.setBeanResolver(new BeanFactoryResolver(beanFactory));
+        }
     }
 
     @Override
@@ -128,7 +133,15 @@ class SpringLockConfigurationExtractor implements ExtendedLockConfigurationExtra
     }
 
     private String getName(AnnotationData annotation, Method method, @Nullable Object[] parameterValues) {
-        String name = parseSpEL(annotation.name(), method, parameterValues);
+        String name = annotation.name();
+        if (method.getParameterCount() > 0) {
+            // Resolve placeholders before inserting method arguments, which must remain data.
+            if (beanFactory instanceof ConfigurableBeanFactory configurableBeanFactory) {
+                String resolved = configurableBeanFactory.resolveEmbeddedValue(name);
+                name = resolved != null ? resolved : name;
+            }
+            return parseSpEL(name, method, parameterValues);
+        }
         if (embeddedValueResolver != null) {
             String resolved = embeddedValueResolver.resolveStringValue(name);
             return resolved != null ? resolved : name;
