@@ -1,5 +1,22 @@
 # Release notes
 
+## 7.13.0 (2026-12-20)
+* **Security fix:** Don't evaluate SchedulerLock name twice (thanks Sergei Portnov for reporting)
+* Dependency updates
+
+Previous versions were evaluating a parameterized method’s `@SchedulerLock` name twice.
+If the name includes attacker-controlled argument values, those values can be interpreted
+as Spring expressions during the second evaluation, potentially allowing arbitrary code
+execution with the application’s privileges. **Exploitation requires an application to
+pass untrusted input into a lock-name expression.**
+
+In other words, you can be affected only if:
+1. You use SpEL expression in `@SchedulerLock` name annotation
+2. An attacker can pass a value to an expression that is used in the SpEL expression
+
+This also changes the way SpEL is evaluated, so the behavior may change in edge cases.
+Please report any regressions.
+
 ## 7.12.0 (2026-11-23)
 * Add Kubernetes Leases lock provider #3915 (thanks @mhayen)
 * Dependency updates
