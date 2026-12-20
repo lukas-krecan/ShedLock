@@ -39,6 +39,7 @@ import net.javacrumbs.shedlock.spring.proxytest.BeanInterface;
 import net.javacrumbs.shedlock.spring.proxytest.DynamicProxyConfig;
 import net.javacrumbs.shedlock.spring.proxytest.SubclassProxyConfig;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -50,8 +51,13 @@ public class SpringLockConfigurationExtractorTest {
     private static final Duration DEFAULT_LOCK_TIME = Duration.of(30, ChronoUnit.MINUTES);
     private static final Duration DEFAULT_LOCK_AT_LEAST_FOR = Duration.of(5, ChronoUnit.MILLIS);
     private final StringValueResolver embeddedValueResolver = mock(StringValueResolver.class);
+    private final ConfigurableBeanFactory beanFactory = mock(ConfigurableBeanFactory.class);
     private final SpringLockConfigurationExtractor extractor = new SpringLockConfigurationExtractor(
-            DEFAULT_LOCK_TIME, DEFAULT_LOCK_AT_LEAST_FOR, embeddedValueResolver, new StringToDurationConverter());
+            DEFAULT_LOCK_TIME,
+            DEFAULT_LOCK_AT_LEAST_FOR,
+            embeddedValueResolver,
+            new StringToDurationConverter(),
+            beanFactory);
 
     @SchedulerLock(name = "lockName", lockAtMostFor = "100")
     public void annotatedMethod() {}
@@ -208,7 +214,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetNameFromSpringExpression() throws NoSuchMethodException {
-        mockResolvedValue("lockName-value-1-3-5", "lockName-value-1-3-5");
         Method method =
                 this.getClass().getMethod("annotatedMethodWithNameSpringExpression", String.class, Integer.class);
         LockConfiguration lockConfiguration = extractor
@@ -219,7 +224,7 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetNameFromSpringExpressionAndSpringVariable() throws NoSuchMethodException {
-        mockResolvedValue("${name}-value", "lockName-value");
+        when(beanFactory.resolveEmbeddedValue("${name}-#{#arg0}")).thenReturn("lockName-#{#arg0}");
         Method method = this.getClass().getMethod("annotatedMethodWithNameSpringExpressionAndVariable", String.class);
         LockConfiguration lockConfiguration = extractor
                 .getLockConfiguration(this, method, new Object[] {"value"})
