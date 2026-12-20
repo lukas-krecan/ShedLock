@@ -20,9 +20,6 @@ import static java.time.temporal.ChronoUnit.SECONDS;
 import static net.javacrumbs.shedlock.core.ClockProvider.now;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;
@@ -31,26 +28,49 @@ import java.lang.reflect.Method;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAmount;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import net.javacrumbs.shedlock.spring.proxytest.BeanInterface;
 import net.javacrumbs.shedlock.spring.proxytest.DynamicProxyConfig;
 import net.javacrumbs.shedlock.spring.proxytest.SubclassProxyConfig;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.EmbeddedValueResolver;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.expression.StandardBeanExpressionResolver;
 import org.springframework.core.annotation.AliasFor;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.PropertySourcesPropertyResolver;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.ScheduledMethodRunnable;
-import org.springframework.util.StringValueResolver;
 
 public class SpringLockConfigurationExtractorTest {
 
     private static final Duration DEFAULT_LOCK_TIME = Duration.of(30, ChronoUnit.MINUTES);
     private static final Duration DEFAULT_LOCK_AT_LEAST_FOR = Duration.of(5, ChronoUnit.MILLIS);
-    private final StringValueResolver embeddedValueResolver = mock(StringValueResolver.class);
-    private final SpringLockConfigurationExtractor extractor = new SpringLockConfigurationExtractor(
-            DEFAULT_LOCK_TIME, DEFAULT_LOCK_AT_LEAST_FOR, embeddedValueResolver, new StringToDurationConverter());
+    private final Map<String, Object> properties = new HashMap<>();
+    private SpringLockConfigurationExtractor extractor;
+
+    @BeforeEach
+    void setUp() {
+        MutablePropertySources propertySources = new MutablePropertySources();
+        propertySources.addLast(new MapPropertySource("test", properties));
+        PropertySourcesPropertyResolver propertyResolver = new PropertySourcesPropertyResolver(propertySources);
+        DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
+        beanFactory.addEmbeddedValueResolver(propertyResolver::resolveRequiredPlaceholders);
+        beanFactory.setBeanExpressionResolver(new StandardBeanExpressionResolver());
+        extractor = new SpringLockConfigurationExtractor(
+                DEFAULT_LOCK_TIME,
+                DEFAULT_LOCK_AT_LEAST_FOR,
+                new EmbeddedValueResolver(beanFactory),
+                new StringToDurationConverter(),
+                beanFactory);
+    }
 
     @SchedulerLock(name = "lockName", lockAtMostFor = "100")
     public void annotatedMethod() {}
@@ -69,6 +89,17 @@ public class SpringLockConfigurationExtractorTest {
 
     @SchedulerLock(name = "${name}-#{#arg0}")
     public void annotatedMethodWithNameSpringExpressionAndVariable(String arg0) {}
+
+    @SchedulerLock(name = "${name:prefix}-#{#p0}-#{#a1}")
+    public void annotatedMethodWithArgumentAliases(String first, String second) {}
+
+    @SchedulerLock(name = "request-#{#p0.id}")
+    public void annotatedMethodWithArgumentProperty(Request request) {}
+
+    @SchedulerLock(name = "static-name")
+    public void annotatedMethodWithStaticName(String ignored) {}
+
+    public record Request(String id) {}
 
     @SchedulerLock(name = "lockName")
     public void annotatedMethodWithoutLockAtMostFor() {}
@@ -100,7 +131,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldLockTimeFromAnnotation() throws NoSuchMethodException {
-        noopResolver();
         SpringLockConfigurationExtractor.AnnotationData annotation = getAnnotation("annotatedMethod");
         TemporalAmount lockAtMostFor = extractor.getLockAtMostFor(annotation);
         assertThat(lockAtMostFor).isEqualTo(Duration.of(100, MILLIS));
@@ -108,7 +138,7 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldLockTimeFromAnnotationWithString() throws NoSuchMethodException {
-        mockResolvedValue("${placeholder}", "5");
+        properties.put("placeholder", "5");
         SpringLockConfigurationExtractor.AnnotationData annotation = getAnnotation("annotatedMethodWithString");
         TemporalAmount lockAtMostFor = extractor.getLockAtMostFor(annotation);
         assertThat(lockAtMostFor).isEqualTo(Duration.of(5, MILLIS));
@@ -116,7 +146,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldLockTimeFromAnnotationWithDurationString() throws NoSuchMethodException {
-        noopResolver();
         SpringLockConfigurationExtractor.AnnotationData annotation = getAnnotation("annotatedMethodWithDurationString");
         TemporalAmount lockAtMostFor = extractor.getLockAtMostFor(annotation);
         assertThat(lockAtMostFor).isEqualTo(Duration.of(1, SECONDS));
@@ -124,7 +153,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetZeroGracePeriodFromAnnotation() throws NoSuchMethodException {
-        noopResolver();
         SpringLockConfigurationExtractor.AnnotationData annotation =
                 getAnnotation("annotatedMethodWithZeroGracePeriod");
         TemporalAmount gracePeriod = extractor.getLockAtLeastFor(annotation);
@@ -133,7 +161,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetPositiveGracePeriodFromAnnotation() throws NoSuchMethodException {
-        noopResolver();
         SpringLockConfigurationExtractor.AnnotationData annotation =
                 getAnnotation("annotatedMethodWithPositiveGracePeriod");
         TemporalAmount gracePeriod = extractor.getLockAtLeastFor(annotation);
@@ -142,7 +169,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetPositiveGracePeriodFromAnnotationWithString() throws NoSuchMethodException {
-        noopResolver();
         SpringLockConfigurationExtractor.AnnotationData annotation =
                 getAnnotation("annotatedMethodWithPositiveGracePeriodWithString");
         TemporalAmount gracePeriod = extractor.getLockAtLeastFor(annotation);
@@ -151,7 +177,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shoulFailOnNegativeLockAtMostFor() throws NoSuchMethodException {
-        noopResolver();
         SpringLockConfigurationExtractor.AnnotationData annotation =
                 getAnnotation("annotatedMethodWithNegativeGracePeriod");
         assertThatThrownBy(() -> extractor.getLockAtLeastFor(annotation)).isInstanceOf(IllegalArgumentException.class);
@@ -159,7 +184,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldExtractComposedAnnotation() throws NoSuchMethodException {
-        mockResolvedValue("20", "20");
         SpringLockConfigurationExtractor.AnnotationData annotation = getAnnotation("composedAnnotation");
         TemporalAmount atMostFor = extractor.getLockAtMostFor(annotation);
         assertThat(annotation.name()).isEqualTo("lockName1");
@@ -185,8 +209,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetNameAndLockTimeFromAnnotation() throws NoSuchMethodException {
-        mockResolvedValue("lockName", "lockName");
-        mockResolvedValue("100", "100");
         ScheduledMethodRunnable runnable = new ScheduledMethodRunnable(this, "annotatedMethod");
         LockConfiguration lockConfiguration =
                 extractor.getLockConfiguration(runnable).get();
@@ -198,7 +220,7 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetNameFromSpringVariable() throws NoSuchMethodException {
-        mockResolvedValue("${name}", "lockNameX");
+        properties.put("name", "lockNameX");
         ScheduledMethodRunnable runnable = new ScheduledMethodRunnable(this, "annotatedMethodWithNameVariable");
         LockConfiguration lockConfiguration =
                 extractor.getLockConfiguration(runnable).get();
@@ -207,7 +229,6 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetNameFromSpringExpression() throws NoSuchMethodException {
-        mockResolvedValue("lockName-value-1-3-5", "lockName-value-1-3-5");
         Method method =
                 this.getClass().getMethod("annotatedMethodWithNameSpringExpression", String.class, Integer.class);
         LockConfiguration lockConfiguration = extractor
@@ -218,7 +239,7 @@ public class SpringLockConfigurationExtractorTest {
 
     @Test
     public void shouldGetNameFromSpringExpressionAndSpringVariable() throws NoSuchMethodException {
-        mockResolvedValue("${name}-value", "lockName-value");
+        properties.put("name", "lockName");
         Method method = this.getClass().getMethod("annotatedMethodWithNameSpringExpressionAndVariable", String.class);
         LockConfiguration lockConfiguration = extractor
                 .getLockConfiguration(this, method, new Object[] {"value"})
@@ -226,12 +247,31 @@ public class SpringLockConfigurationExtractorTest {
         assertThat(lockConfiguration.getName()).isEqualTo("lockName-value");
     }
 
-    private void mockResolvedValue(String expression, String resolved) {
-        when(embeddedValueResolver.resolveStringValue(expression)).thenReturn(resolved);
+    @Test
+    public void shouldGetNameFromArgumentAliasesAndDefaultPlaceholder() throws NoSuchMethodException {
+        Method method = getClass().getMethod("annotatedMethodWithArgumentAliases", String.class, String.class);
+        LockConfiguration lockConfiguration = extractor
+                .getLockConfiguration(this, method, new Object[] {"one", "two"})
+                .get();
+        assertThat(lockConfiguration.getName()).isEqualTo("prefix-one-two");
     }
 
-    private void noopResolver() {
-        when(embeddedValueResolver.resolveStringValue(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    @Test
+    public void shouldGetNameFromArgumentProperty() throws NoSuchMethodException {
+        Method method = getClass().getMethod("annotatedMethodWithArgumentProperty", Request.class);
+        LockConfiguration lockConfiguration = extractor
+                .getLockConfiguration(this, method, new Object[] {new Request("tenant")})
+                .get();
+        assertThat(lockConfiguration.getName()).isEqualTo("request-tenant");
+    }
+
+    @Test
+    public void shouldGetStaticNameForMethodWithArgument() throws NoSuchMethodException {
+        Method method = getClass().getMethod("annotatedMethodWithStaticName", String.class);
+        LockConfiguration lockConfiguration = extractor
+                .getLockConfiguration(this, method, new Object[] {"ignored"})
+                .get();
+        assertThat(lockConfiguration.getName()).isEqualTo("static-name");
     }
 
     private void doTestFindAnnotationOnProxy(Class<?> config) throws NoSuchMethodException {
