@@ -20,6 +20,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
 import java.util.Optional;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockProvider;
@@ -31,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.MapPropertySource;
 
 class LockNameExpressionInjectionTest {
     @Test
@@ -58,27 +60,6 @@ class LockNameExpressionInjectionTest {
     }
 
     @Test
-    void supportsArgumentAliasesPropertiesAndStaticNames() {
-        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(Config.class)) {
-            LockProvider provider = context.getBean(LockProvider.class);
-            when(provider.lock(any())).thenReturn(Optional.of(mock(SimpleLock.class)));
-            Job job = context.getBean(Job.class);
-
-            job.multipleArguments("one", "two");
-            job.property(new Request("tenant"));
-            job.staticName("ignored");
-            job.noArguments();
-            job.noArgumentsExpression();
-
-            ArgumentCaptor<LockConfiguration> captor = ArgumentCaptor.forClass(LockConfiguration.class);
-            verify(provider, times(5)).lock(captor.capture());
-            assertThat(captor.getAllValues())
-                    .extracting(LockConfiguration::getName)
-                    .containsExactly("prefix-one-two", "request-tenant", "static-name", "no-arguments", "trusted");
-        }
-    }
-
-    @Test
     void expressionResultsRemainLiteralEvenWhenTheyContainExpressionSyntax() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(Config.class)) {
             LockProvider provider = context.getBean(LockProvider.class);
@@ -101,6 +82,32 @@ class LockNameExpressionInjectionTest {
                             "#{1 + 1}",
                             "${os.name}",
                             "#{1 + 1}");
+        }
+    }
+
+    @Test
+    void resolvesBeanExpressionsFromPropertiesAndCallsMethodsInExpressions() {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment()
+                    .getPropertySources()
+                    .addFirst(new MapPropertySource(
+                            "lockNameTest", Map.of("lock.name", "#{@nameSource}", "prefix", "job", "PREFIX", "other")));
+            context.register(Config.class);
+            context.refresh();
+
+            LockProvider provider = context.getBean(LockProvider.class);
+            when(provider.lock(any())).thenReturn(Optional.of(mock(SimpleLock.class)));
+            Job job = context.getBean(Job.class);
+            job.expressionFromProperty("ignored");
+            job.placeholderInExpression("ignored");
+            job.argumentMethod("acme");
+            job.wholeName("${os.name}");
+
+            ArgumentCaptor<LockConfiguration> captor = ArgumentCaptor.forClass(LockConfiguration.class);
+            verify(provider, times(4)).lock(captor.capture());
+            assertThat(captor.getAllValues())
+                    .extracting(LockConfiguration::getName)
+                    .containsExactly("trusted", "JOB", "job-ACME", "${os.name}");
         }
     }
 
@@ -136,15 +143,6 @@ class LockNameExpressionInjectionTest {
         @SchedulerLock(name = "request-#{#p0.id}")
         public void property(Request request) {}
 
-        @SchedulerLock(name = "static-name")
-        public void staticName(String ignored) {}
-
-        @SchedulerLock(name = "${shedlock.test.no-arguments:no-arguments}")
-        public void noArguments() {}
-
-        @SchedulerLock(name = "#{@nameSource}")
-        public void noArgumentsExpression() {}
-
         @SchedulerLock(name = "#{#p0}")
         public void wholeName(String name) {}
 
@@ -153,6 +151,15 @@ class LockNameExpressionInjectionTest {
 
         @SchedulerLock(name = "#{'#{' + '1 + 1}'}")
         public void generatedExpression(String ignored) {}
+
+        @SchedulerLock(name = "${lock.name}")
+        public void expressionFromProperty(String ignored) {}
+
+        @SchedulerLock(name = "#{'${prefix}'.toUpperCase()}")
+        public void placeholderInExpression(String ignored) {}
+
+        @SchedulerLock(name = "job-#{#p0.toUpperCase()}")
+        public void argumentMethod(String tenant) {}
     }
 
     record Request(String id) {}

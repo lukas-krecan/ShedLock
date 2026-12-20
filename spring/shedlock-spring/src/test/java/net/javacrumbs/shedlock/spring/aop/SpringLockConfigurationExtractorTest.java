@@ -91,6 +91,17 @@ public class SpringLockConfigurationExtractorTest {
     @SchedulerLock(name = "${name}-#{#arg0}")
     public void annotatedMethodWithNameSpringExpressionAndVariable(String arg0) {}
 
+    @SchedulerLock(name = "${name:prefix}-#{#p0}-#{#a1}")
+    public void annotatedMethodWithArgumentAliases(String first, String second) {}
+
+    @SchedulerLock(name = "request-#{#p0.id}")
+    public void annotatedMethodWithArgumentProperty(Request request) {}
+
+    @SchedulerLock(name = "static-name")
+    public void annotatedMethodWithStaticName(String ignored) {}
+
+    public record Request(String id) {}
+
     @SchedulerLock(name = "lockName")
     public void annotatedMethodWithoutLockAtMostFor() {}
 
@@ -235,6 +246,33 @@ public class SpringLockConfigurationExtractorTest {
                 .getLockConfiguration(this, method, new Object[] {"value"})
                 .get();
         assertThat(lockConfiguration.getName()).isEqualTo("lockName-value");
+    }
+
+    @Test
+    public void shouldGetNameFromArgumentAliasesAndDefaultPlaceholder() throws NoSuchMethodException {
+        Method method = getClass().getMethod("annotatedMethodWithArgumentAliases", String.class, String.class);
+        LockConfiguration lockConfiguration = extractor
+                .getLockConfiguration(this, method, new Object[] {"one", "two"})
+                .get();
+        assertThat(lockConfiguration.getName()).isEqualTo("prefix-one-two");
+    }
+
+    @Test
+    public void shouldGetNameFromArgumentProperty() throws NoSuchMethodException {
+        Method method = getClass().getMethod("annotatedMethodWithArgumentProperty", Request.class);
+        LockConfiguration lockConfiguration = extractor
+                .getLockConfiguration(this, method, new Object[] {new Request("tenant")})
+                .get();
+        assertThat(lockConfiguration.getName()).isEqualTo("request-tenant");
+    }
+
+    @Test
+    public void shouldGetStaticNameForMethodWithArgument() throws NoSuchMethodException {
+        Method method = getClass().getMethod("annotatedMethodWithStaticName", String.class);
+        LockConfiguration lockConfiguration = extractor
+                .getLockConfiguration(this, method, new Object[] {"ignored"})
+                .get();
+        assertThat(lockConfiguration.getName()).isEqualTo("static-name");
     }
 
     private void doTestFindAnnotationOnProxy(Class<?> config) throws NoSuchMethodException {
