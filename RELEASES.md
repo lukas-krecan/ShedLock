@@ -4,6 +4,8 @@
 * **Security fix:** Don't evaluate SchedulerLock name twice (thanks Sergei Portnov for reporting)
 * Dependency updates
 
+See the [security advisory](https://github.com/lukas-krecan/ShedLock/security/advisories/GHSA-6wv2-wmv6-7pqg)
+
 Previous versions were evaluating a parameterized method’s `@SchedulerLock` name twice.
 If the name includes attacker-controlled argument values, those values can be interpreted
 as Spring expressions during the second evaluation, potentially allowing arbitrary code
@@ -16,6 +18,12 @@ In other words, you can be affected only if:
 
 This also changes the way SpEL is evaluated, so the behavior may change in edge cases.
 Please report any regressions.
+
+## 6.12.0 (2026-12-21)
+* **Security fix:** Don't evaluate SchedulerLock name twice (thanks Sergei Portnov for reporting)
+
+See the [security advisory](https://github.com/lukas-krecan/ShedLock/security/advisories/GHSA-6wv2-wmv6-7pqg)
+
 
 ## 7.12.0 (2026-11-23)
 * Add Kubernetes Leases lock provider #3915 (thanks @mhayen)
