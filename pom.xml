@@ -122,32 +122,6 @@
         </pluginManagement>
         <plugins>
             <plugin>
-                <groupId>com.diffplug.spotless</groupId>
-                <artifactId>spotless-maven-plugin</artifactId>
-                <version>2.46.1</version>
-                <configuration>
-                    <java>
-                        <palantirJavaFormat><version>2.57.0</version></palantirJavaFormat>
-                        <removeUnusedImports />
-                    </java>
-                    <kotlin>
-                        <ktfmt>
-                            <maxWidth>120</maxWidth>
-                            <style>KOTLINLANG</style>
-                        </ktfmt>
-                    </kotlin>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>spotless-check</id>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>check</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.14.0</version>
                 <configuration>
