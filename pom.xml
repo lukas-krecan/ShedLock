@@ -371,6 +371,7 @@
                         <configuration>
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
+                            <checksums>required</checksums>
                             <excludeArtifacts>
                                 <artifact>shedlock-springboot-future-test</artifact>
                                 <artifact>shedlock-springboot-kotlin-test</artifact>
