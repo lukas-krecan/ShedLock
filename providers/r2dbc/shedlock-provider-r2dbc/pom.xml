@@ -60,7 +60,7 @@
         <dependency>
             <groupId>io.r2dbc</groupId>
             <artifactId>r2dbc-mssql</artifactId>
-            <version>1.0.7.RELEASE</version>
+            <version>1.0.8.RELEASE</version>
             <scope>test</scope>
         </dependency>
 
