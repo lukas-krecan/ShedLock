@@ -203,7 +203,7 @@
                     <dependency>
                         <groupId>dev.openjavaformat</groupId>
                         <artifactId>open-java-format</artifactId>
-                        <version>21.1.4</version>
+                        <version>21.2.0</version>
                     </dependency>
                 </dependencies>
             </plugin>
