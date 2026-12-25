@@ -47,9 +47,9 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 public class ElasticsearchLockProviderTest extends AbstractLockProviderIntegrationTest {
 
-    private static final DockerImageName DOCKER_IMAGE_NAME = DockerImageName.parse(
-                    "docker.elastic.co/elasticsearch/elasticsearch")
-            .withTag("7.17.28");
+    private static final DockerImageName DOCKER_IMAGE_NAME =
+            DockerImageName.parse("docker.elastic.co/elasticsearch/elasticsearch")
+                    .withTag("7.17.28");
 
     @Container
     static final ElasticsearchContainer container = new ElasticsearchContainer(DOCKER_IMAGE_NAME);
