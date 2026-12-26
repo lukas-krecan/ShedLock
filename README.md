@@ -595,7 +595,7 @@ Import
 and configure
 
 ```java
-import net.javacrumbs.shedlock.provider.redis.jedis.JedisLockProvider;
+import net.javacrumbs.shedlock.provider.redis.jedis4.JedisLockProvider;
 
 ...
 
@@ -667,7 +667,7 @@ Import the project
 Configure:
 
 ```java
-import net.javacrumbs.shedlock.provider.couchbase.javaclient.CouchbaseLockProvider;
+import net.javacrumbs.shedlock.provider.couchbase.javaclient3.CouchbaseLockProvider;
 
 ...
 
@@ -677,7 +677,7 @@ public CouchbaseLockProvider lockProvider(Bucket bucket) {
 }
 ```
 
-For Couchbase 3 use `shedlock-provider-couchbase-javaclient3` module and `net.javacrumbs.shedlock.provider.couchbase3` package.
+For Couchbase 3 use `shedlock-provider-couchbase-javaclient3` module and `net.javacrumbs.shedlock.provider.couchbase.javaclient3` package.
 
 #### Elasticsearch
 I am really not sure if it's a good idea to use Elasticsearch as a lock provider. But if you have no other choice, you can. Import the project
@@ -802,7 +802,7 @@ Import the project
 
 Configure:
 ```java
-import net.javacrumbs.shedlock.core.LockConfiguration;
+import net.javacrumbs.shedlock.provider.neo4j.Neo4jLockProvider;
 
 ...
 
