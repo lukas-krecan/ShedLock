@@ -38,7 +38,8 @@ class S3UnlockOwnershipTest {
         assertThat(b.updateRecord(live)).isTrue();
         var acquired = store.object;
         assertThat(acquired.metadata().get("locked-by")).isEqualTo("B");
-        assertThat(acquired.metadata().get("lock-until")).isEqualTo(live.getLockAtMostUntil().toString());
+        assertThat(acquired.metadata().get("lock-until"))
+                .isEqualTo(live.getLockAtMostUntil().toString());
 
         a.unlock(expired);
 
