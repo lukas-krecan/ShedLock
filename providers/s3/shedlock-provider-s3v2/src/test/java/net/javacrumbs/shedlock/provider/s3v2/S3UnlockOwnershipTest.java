@@ -5,6 +5,7 @@ import static java.time.Duration.ofMinutes;
 import static net.javacrumbs.shedlock.core.ClockProvider.now;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Optional;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -36,19 +37,19 @@ class S3UnlockOwnershipTest {
         var c = host("C");
         assertThat(a.insertRecord(expired)).isTrue();
         assertThat(b.updateRecord(live)).isTrue();
-        var acquired = store.object;
+        var acquired = store.object.orElseThrow();
         assertThat(acquired.metadata().get("locked-by")).isEqualTo("B");
         assertThat(acquired.metadata().get("lock-until"))
                 .isEqualTo(live.getLockAtMostUntil().toString());
 
         a.unlock(expired);
 
-        assertThat(store.object).isSameAs(acquired);
+        assertThat(store.object.orElseThrow()).isSameAs(acquired);
         assertThat(store.puts).isEqualTo(2);
         assertThat(c.updateRecord(live)).isFalse();
         b.unlock(live);
         assertThat(c.updateRecord(live)).isTrue();
-        assertThat(store.object.metadata().get("locked-by")).isEqualTo("C");
+        assertThat(store.object.orElseThrow().metadata().get("locked-by")).isEqualTo("C");
     }
 
     @Test
@@ -61,46 +62,45 @@ class S3UnlockOwnershipTest {
     void conflictingConditionalWriteIsNotRetried() {
         var a = host("A");
         assertThat(a.insertRecord(live)).isTrue();
-        var original = store.object;
+        var original = store.object.orElseThrow();
         for (int status : new int[] {412, 409}) {
             store.conflict = status;
             int attempts = store.puts;
             a.unlock(live);
             assertThat(store.puts).isEqualTo(attempts + 1);
-            assertThat(store.object).isSameAs(original);
+            assertThat(store.object.orElseThrow()).isSameAs(original);
         }
     }
 
     // One S3 key, no credentials or network. Every accepted write changes the ETag.
     private static final class ObjectStore implements S3Client {
-        private HeadObjectResponse object;
+        private Optional<HeadObjectResponse> object = Optional.empty();
         private int puts;
         private int conflict;
 
         @Override
         public HeadObjectResponse headObject(HeadObjectRequest request) {
-            if (object == null) {
-                throw S3Exception.builder().statusCode(404).build();
-            }
-            return object;
+            return object.orElseThrow(
+                    () -> S3Exception.builder().statusCode(404).build());
         }
 
         @Override
         public PutObjectResponse putObject(PutObjectRequest request, RequestBody body) {
             puts++;
-            if (object == null) {
+            if (object.isEmpty()) {
                 assertThat(request.ifNoneMatch()).isEqualTo("*");
             } else {
-                assertThat(request.ifMatch()).isEqualTo(object.eTag());
+                assertThat(request.ifMatch()).isEqualTo(object.orElseThrow().eTag());
             }
             if (conflict != 0) {
                 throw S3Exception.builder().statusCode(conflict).build();
             }
-            object = HeadObjectResponse.builder()
+            var written = HeadObjectResponse.builder()
                     .metadata(request.metadata())
                     .eTag("version-" + puts)
                     .build();
-            return PutObjectResponse.builder().eTag(object.eTag()).build();
+            object = Optional.of(written);
+            return PutObjectResponse.builder().eTag(written.eTag()).build();
         }
 
         @Override
