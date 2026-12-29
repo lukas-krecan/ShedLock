@@ -129,6 +129,11 @@ class S3StorageAccessor extends AbstractStorageAccessor {
             return;
         }
 
+        if (!lock.get().lockedBy().equals(getHostname())) {
+            logger.debug("Unlock skipped. Lock not owned by host. name: {}", lockConfiguration.getName());
+            return;
+        }
+
         updateUntil(lockConfiguration.getName(), lock.get(), lockConfiguration.getUnlockTime(), "unlock");
     }
 
