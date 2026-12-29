@@ -22,6 +22,8 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.javacrumbs.shedlock.core.AbstractSimpleLock;
 import net.javacrumbs.shedlock.core.ClockProvider;
 import net.javacrumbs.shedlock.core.ExtensibleLockProvider;
 import net.javacrumbs.shedlock.core.LockConfiguration;
@@ -131,6 +133,28 @@ class KeepAliveLockProviderTest {
         verify(originalLock).extend(lockConfiguration.getLockAtMostFor(), ofMillis(500));
         tickMs(10_000);
         verifyNoMoreInteractions(originalLock);
+    }
+
+    @Test
+    void shouldUnlockIfCanNotExtend() {
+        AtomicInteger unlocked = new AtomicInteger();
+        SimpleLock notExtensibleLock = new AbstractSimpleLock(lockConfiguration) {
+            @Override
+            protected void doUnlock() {
+                unlocked.incrementAndGet();
+            }
+
+            @Override
+            protected Optional<SimpleLock> doExtend(LockConfiguration newConfiguration) {
+                return Optional.empty();
+            }
+        };
+        when(wrappedProvider.lock(lockConfiguration)).thenReturn(Optional.of(notExtensibleLock));
+
+        SimpleLock lock = provider.lock(lockConfiguration).orElseThrow();
+        tickMs(1_500);
+        lock.unlock();
+        assertThat(unlocked).hasValue(1);
     }
 
     @Test
