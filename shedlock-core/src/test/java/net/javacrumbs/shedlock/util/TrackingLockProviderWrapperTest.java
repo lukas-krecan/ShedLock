@@ -106,6 +106,23 @@ class TrackingLockProviderWrapperTest {
         verify(extendedLockA).unlock();
     }
 
+    @Test
+    void shouldReturnSnapshotOfActiveLocks() {
+        LockConfiguration configA = config("a");
+        SimpleLock lockA = mock(SimpleLock.class);
+        SimpleLock extendedLockA = mock(SimpleLock.class);
+
+        when(wrapped.lock(eq(configA))).thenReturn(Optional.of(lockA));
+        when(lockA.extend(Duration.ofSeconds(20), ZERO)).thenReturn(Optional.of(extendedLockA));
+
+        SimpleLock originalLock = wrapper.lock(configA).orElseThrow();
+        Collection<SimpleLock> snapshot = wrapper.getActiveLocks();
+        SimpleLock replacementLock = originalLock.extend(Duration.ofSeconds(20), ZERO).orElseThrow();
+
+        assertThat(snapshot).containsExactly(originalLock);
+        assertThat(wrapper.getActiveLocks()).containsExactly(replacementLock);
+    }
+
     private LockConfiguration config(String name) {
         return new LockConfiguration(Instant.now(), name, Duration.ofSeconds(10), ZERO);
     }

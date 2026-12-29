@@ -22,7 +22,7 @@ import net.javacrumbs.shedlock.core.SimpleLock;
  */
 public class TrackingLockProviderWrapper implements LockProvider {
     private final LockProvider wrapped;
-    private final Set<SimpleLock> activeLocks = synchronizedSet(newSetFromMap(new IdentityHashMap<>()));
+    private final Set<SimpleLock> activeLocks = synchronizedSet(identityHashSet());
 
     public TrackingLockProviderWrapper(LockProvider wrapped) {
         this.wrapped = wrapped;
@@ -41,7 +41,15 @@ public class TrackingLockProviderWrapper implements LockProvider {
     }
 
     public Collection<SimpleLock> getActiveLocks() {
-        return Collections.unmodifiableSet(activeLocks);
+        synchronized (activeLocks) {
+            Set<SimpleLock> snapshot = identityHashSet();
+            snapshot.addAll(activeLocks);
+            return Collections.unmodifiableSet(snapshot);
+        }
+    }
+
+    private static Set<SimpleLock> identityHashSet() {
+        return newSetFromMap(new IdentityHashMap<>());
     }
 
     private class SimpleLockWrapper implements SimpleLockWithConfiguration {
@@ -77,9 +85,11 @@ public class TrackingLockProviderWrapper implements LockProvider {
                         result.get(),
                         new LockConfiguration(
                                 ClockProvider.now(), lockConfiguration.getName(), lockAtMostFor, lockAtLeastFor));
-                activeLocks.add(extendedLock);
+                synchronized (activeLocks) {
+                    activeLocks.add(extendedLock);
+                    activeLocks.remove(this);
+                }
                 locked.set(false);
-                activeLocks.remove(this);
                 return Optional.of(extendedLock);
             }
             return result;
