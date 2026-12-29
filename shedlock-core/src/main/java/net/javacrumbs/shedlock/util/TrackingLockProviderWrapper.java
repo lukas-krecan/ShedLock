@@ -10,6 +10,7 @@ import java.util.IdentityHashMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.javacrumbs.shedlock.core.ClockProvider;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.SimpleLock;
@@ -68,7 +69,20 @@ public class TrackingLockProviderWrapper implements LockProvider {
 
         @Override
         public Optional<SimpleLock> extend(Duration lockAtMostFor, Duration lockAtLeastFor) {
-            return wrappedLock.extend(lockAtMostFor, lockAtLeastFor);
+            Optional<SimpleLock> result = wrappedLock.extend(lockAtMostFor, lockAtLeastFor);
+            if (result.isPresent()) {
+                // The extended lock replaces this one, so track it instead. Otherwise this lock would
+                // stay active forever, as the caller unlocks only the extended lock.
+                SimpleLock extendedLock = new SimpleLockWrapper(
+                        result.get(),
+                        new LockConfiguration(
+                                ClockProvider.now(), lockConfiguration.getName(), lockAtMostFor, lockAtLeastFor));
+                activeLocks.add(extendedLock);
+                locked.set(false);
+                activeLocks.remove(this);
+                return Optional.of(extendedLock);
+            }
+            return result;
         }
 
         @Override

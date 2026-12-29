@@ -12,7 +12,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Optional;
+import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockConfiguration;
+import net.javacrumbs.shedlock.core.LockExtender;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.SimpleLock;
 import org.junit.jupiter.api.Test;
@@ -76,6 +78,32 @@ class TrackingLockProviderWrapperTest {
         a.get().unlock();
 
         verify(lockA, times(1)).unlock();
+    }
+
+    @Test
+    void shouldTrackExtendedLock() {
+        LockConfiguration configA = config("a");
+        SimpleLock lockA = mock(SimpleLock.class);
+        SimpleLock extendedLockA = mock(SimpleLock.class);
+
+        when(wrapped.lock(eq(configA))).thenReturn(Optional.of(lockA));
+        when(lockA.extend(Duration.ofSeconds(20), ZERO)).thenReturn(Optional.of(extendedLockA));
+
+        new DefaultLockingTaskExecutor(wrapper)
+                .executeWithLock(
+                        (Runnable) () -> {
+                            LockExtender.extendActiveLock(Duration.ofSeconds(20), ZERO);
+                            assertThat(wrapper.getActiveLocks()).hasSize(1);
+                            SimpleLockWithConfiguration activeLock = (SimpleLockWithConfiguration)
+                                    wrapper.getActiveLocks().iterator().next();
+                            assertThat(activeLock.getLockConfiguration().getLockAtMostFor())
+                                    .isEqualTo(Duration.ofSeconds(20));
+                        },
+                        configA);
+
+        assertThat(wrapper.getActiveLocks()).isEmpty();
+        verify(lockA, times(0)).unlock();
+        verify(extendedLockA).unlock();
     }
 
     private LockConfiguration config(String name) {
