@@ -28,8 +28,9 @@ public interface SimpleLock {
     void unlock();
 
     /**
-     * Extends the lock. If the lock can be extended a new lock is returned. After
-     * calling extend, no other operation can be called on current lock.
+     * Extends the lock. If the lock can be extended a new lock is returned and no
+     * other operation can be called on current lock. If the lock can not be
+     * extended, current lock can still be unlocked.
      *
      * <p>
      * This method is NOT supported by all lock providers.

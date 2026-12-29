@@ -117,7 +117,8 @@ class TrackingLockProviderWrapperTest {
 
         SimpleLock originalLock = wrapper.lock(configA).orElseThrow();
         Collection<SimpleLock> snapshot = wrapper.getActiveLocks();
-        SimpleLock replacementLock = originalLock.extend(Duration.ofSeconds(20), ZERO).orElseThrow();
+        SimpleLock replacementLock =
+                originalLock.extend(Duration.ofSeconds(20), ZERO).orElseThrow();
 
         assertThat(snapshot).containsExactly(originalLock);
         assertThat(wrapper.getActiveLocks()).containsExactly(replacementLock);
