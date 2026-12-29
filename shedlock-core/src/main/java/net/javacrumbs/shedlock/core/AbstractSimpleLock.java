@@ -38,7 +38,10 @@ public abstract class AbstractSimpleLock implements SimpleLock {
         checkValidity();
         Optional<SimpleLock> result = doExtend(
                 new LockConfiguration(ClockProvider.now(), lockConfiguration.getName(), lockAtMostFor, lockAtLeastFor));
-        valid = false;
+        // If the lock was not extended, there is no new lock, so this one has to stay valid to be unlocked.
+        if (result.isPresent()) {
+            valid = false;
+        }
         return result;
     }
 

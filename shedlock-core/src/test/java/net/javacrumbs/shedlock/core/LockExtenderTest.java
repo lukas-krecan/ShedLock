@@ -2,6 +2,7 @@ package net.javacrumbs.shedlock.core;
 
 import static java.time.Duration.ZERO;
 import static java.time.Duration.ofSeconds;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.javacrumbs.shedlock.core.LockExtender.LockCanNotBeExtendedException;
 import net.javacrumbs.shedlock.core.LockExtender.NoActiveLockException;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,6 +78,29 @@ class LockExtenderTest {
 
         assertThatThrownBy(() -> executor.executeWithLock(task, configuration))
                 .isInstanceOf(LockCanNotBeExtendedException.class);
+    }
+
+    @Test
+    void shouldUnlockLockThatCanNotBeExtended() {
+        AtomicBoolean unlocked = new AtomicBoolean(false);
+        SimpleLock expiredLock = new AbstractSimpleLock(configuration) {
+            @Override
+            protected void doUnlock() {
+                unlocked.set(true);
+            }
+
+            @Override
+            protected Optional<SimpleLock> doExtend(LockConfiguration newConfiguration) {
+                return Optional.empty();
+            }
+        };
+        when(lockProvider.lock(configuration)).thenReturn(Optional.of(expiredLock));
+
+        Runnable task = () -> LockExtender.extendActiveLock(extendBy, ZERO);
+
+        assertThatThrownBy(() -> executor.executeWithLock(task, configuration))
+                .isInstanceOf(LockCanNotBeExtendedException.class);
+        assertThat(unlocked).isTrue();
     }
 
     @Test
