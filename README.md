@@ -58,7 +58,7 @@ executed repeatedly. Moreover, the locks are time-based and ShedLock assumes tha
 + [Micrometer integration (Spring)](#micrometer-integration-spring)
 + [Modes of Spring integration](#modes-of-spring-integration)
   - [Scheduled method proxy](#scheduled-method-proxy)
-  - [TaskScheduler proxy](#taskscheduler-proxy)
+  - [TaskScheduler proxy (deprecated)](#taskscheduler-proxy-deprecated)
 + [Compatibility matrix](#compatibility-matrix)
 + [Release signing](#release-signing)
 + [Release notes](#release-notes)
