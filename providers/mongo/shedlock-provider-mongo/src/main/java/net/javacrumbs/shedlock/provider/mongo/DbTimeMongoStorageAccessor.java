@@ -41,10 +41,15 @@ class DbTimeMongoStorageAccessor implements StorageAccessor {
     private static final String DB_NOW = "$$NOW";
 
     private final MongoCollection<Document> collection;
-    private final String hostname = Utils.getHostname();
+    private final String hostname;
 
     DbTimeMongoStorageAccessor(MongoCollection<Document> collection) {
+        this(collection, Utils.getHostname());
+    }
+
+    DbTimeMongoStorageAccessor(MongoCollection<Document> collection, String hostname) {
         this.collection = collection;
+        this.hostname = hostname;
     }
 
     @Override
@@ -92,7 +97,7 @@ class DbTimeMongoStorageAccessor implements StorageAccessor {
                 "$add",
                 List.of(field(LOCKED_AT), lockConfiguration.getLockAtLeastFor().toMillis()));
         collection.findOneAndUpdate(
-                eq(ID, lockConfiguration.getName()),
+                and(eq(ID, lockConfiguration.getName()), eq(LOCKED_BY, hostname)),
                 List.of(set(LOCK_UNTIL, new Document("$max", List.of(lockAtLeastUntil, DB_NOW)))));
     }
 

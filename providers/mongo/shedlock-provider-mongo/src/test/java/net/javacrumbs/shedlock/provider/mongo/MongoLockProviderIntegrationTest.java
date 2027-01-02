@@ -30,6 +30,11 @@ public class MongoLockProviderIntegrationTest extends AbstractMongoLockProviderI
         return MongoLockProvider.create(getMongo().getDatabase(DB_NAME), false);
     }
 
+    @Override
+    protected ExtensibleLockProvider getLockProvider(String hostname) {
+        return new MongoLockProvider(getLockCollection(), hostname);
+    }
+
     @Test
     public void shouldLockWhenDocumentRemovedExternally() {
         LockProvider provider = getLockProvider();
