@@ -38,6 +38,11 @@ public class DbTimeMongoLockProviderIntegrationTest extends AbstractMongoLockPro
         return MongoLockProvider.create(getMongo().getDatabase(DB_NAME), true);
     }
 
+    @Override
+    protected ExtensibleLockProvider getLockProvider(String hostname) {
+        return new StorageBasedLockProvider(new DbTimeMongoStorageAccessor(getLockCollection(), hostname)) {};
+    }
+
     @AfterEach
     void resetClock() {
         ClockProvider.setClock(Clock.systemUTC());

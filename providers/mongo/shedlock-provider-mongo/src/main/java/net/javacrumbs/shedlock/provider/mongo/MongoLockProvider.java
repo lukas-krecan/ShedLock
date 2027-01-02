@@ -55,7 +55,8 @@ import org.bson.conversions.Bson;
  * }
  * </pre>
  *
- * lockedAt is used for troubleshooting. lockedBy also identifies the owner when extending a lock.
+ * {@code lockedAt} is used for troubleshooting. Extending or unlocking a lock requires a matching
+ * hostname in {@code lockedBy}. This check cannot distinguish successive acquisitions with the same hostname.
  *
  * <ol>
  * <li>Upserts a document using the filter _id == name AND lockUntil &lt;= now.
@@ -132,8 +133,12 @@ public class MongoLockProvider implements ExtensibleLockProvider {
      *            Mongo collection to be used
      */
     public MongoLockProvider(MongoCollection<Document> collection) {
+        this(collection, Utils.getHostname());
+    }
+
+    MongoLockProvider(MongoCollection<Document> collection, String hostname) {
         this.collection = collection;
-        this.hostname = Utils.getHostname();
+        this.hostname = hostname;
     }
 
     @Override
@@ -180,10 +185,10 @@ public class MongoLockProvider implements ExtensibleLockProvider {
     }
 
     private void unlock(LockConfiguration lockConfiguration) {
-        // Set lockUtil to now or lockAtLeastUntil whichever is later
+        // Set lockUntil to now or lockAtLeastUntil, whichever is later.
         getCollection()
                 .findOneAndUpdate(
-                        eq(ID, lockConfiguration.getName()),
+                        and(eq(ID, lockConfiguration.getName()), eq(LOCKED_BY, hostname)),
                         combine(set(LOCK_UNTIL, lockConfiguration.getUnlockTime())));
     }
 

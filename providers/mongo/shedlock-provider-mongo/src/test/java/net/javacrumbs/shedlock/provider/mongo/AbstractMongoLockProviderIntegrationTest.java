@@ -14,6 +14,7 @@
 package net.javacrumbs.shedlock.provider.mongo;
 
 import static com.mongodb.client.model.Filters.eq;
+import static java.time.Duration.ZERO;
 import static net.javacrumbs.shedlock.provider.mongo.MongoLockProvider.DEFAULT_SHEDLOCK_COLLECTION_NAME;
 import static net.javacrumbs.shedlock.provider.mongo.MongoLockProvider.ID;
 import static net.javacrumbs.shedlock.provider.mongo.MongoLockProvider.LOCKED_AT;
@@ -27,11 +28,14 @@ import com.mongodb.client.MongoCollection;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Objects;
+import net.javacrumbs.shedlock.core.ExtensibleLockProvider;
+import net.javacrumbs.shedlock.core.SimpleLock;
 import net.javacrumbs.shedlock.test.support.AbstractExtensibleLockProviderIntegrationTest;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
@@ -59,6 +63,34 @@ public abstract class AbstractMongoLockProviderIntegrationTest extends AbstractE
     @BeforeEach
     public void cleanDb() {
         getMongo().getDatabase(DB_NAME).drop();
+    }
+
+    protected abstract ExtensibleLockProvider getLockProvider(String hostname);
+
+    @Test
+    void shouldNotUnlockLockOwnedByAnotherHost() {
+        ExtensibleLockProvider hostA = getLockProvider("host-a");
+        ExtensibleLockProvider hostB = getLockProvider("host-b");
+        ExtensibleLockProvider hostC = getLockProvider("host-c");
+
+        // A zero-length lease expires immediately with either clock.
+        SimpleLock lockA = hostA.lock(lockConfig(LOCK_NAME1, ZERO, ZERO)).orElseThrow();
+        SimpleLock lockB = hostB.lock(lockConfig(LOCK_NAME1)).orElseThrow();
+        Document acquiredByB = getLockDocument(LOCK_NAME1);
+        assertThat(acquiredByB.getString(LOCKED_BY)).isEqualTo("host-b");
+        SimpleLock otherLock = hostA.lock(lockConfig("other")).orElseThrow();
+
+        lockA.unlock();
+
+        assertThat(getLockDocument(LOCK_NAME1)).isEqualTo(acquiredByB);
+        assertThat(hostC.lock(lockConfig(LOCK_NAME1))).isEmpty();
+        assertThat(hostC.lock(lockConfig("other"))).isEmpty();
+
+        lockB.unlock();
+        SimpleLock lockC = hostC.lock(lockConfig(LOCK_NAME1)).orElseThrow();
+        assertThat(getLockDocument(LOCK_NAME1).getString(LOCKED_BY)).isEqualTo("host-c");
+        lockC.unlock();
+        otherLock.unlock();
     }
 
     @Override
