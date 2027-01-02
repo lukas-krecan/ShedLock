@@ -15,8 +15,6 @@ package net.javacrumbs.shedlock.provider.mongo;
 
 import static com.mongodb.client.model.Filters.eq;
 import static java.time.Duration.ZERO;
-import static java.time.Duration.ofMillis;
-import static java.time.Duration.ofMinutes;
 import static net.javacrumbs.shedlock.provider.mongo.MongoLockProvider.DEFAULT_SHEDLOCK_COLLECTION_NAME;
 import static net.javacrumbs.shedlock.provider.mongo.MongoLockProvider.ID;
 import static net.javacrumbs.shedlock.provider.mongo.MongoLockProvider.LOCKED_AT;
@@ -30,7 +28,6 @@ import com.mongodb.client.MongoCollection;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Objects;
-import java.util.Optional;
 import net.javacrumbs.shedlock.core.ExtensibleLockProvider;
 import net.javacrumbs.shedlock.core.SimpleLock;
 import net.javacrumbs.shedlock.test.support.AbstractExtensibleLockProviderIntegrationTest;
@@ -71,37 +68,29 @@ public abstract class AbstractMongoLockProviderIntegrationTest extends AbstractE
     protected abstract ExtensibleLockProvider getLockProvider(String hostname);
 
     @Test
-    void shouldNotUnlockLockOwnedByAnotherHost() throws InterruptedException {
+    void shouldNotUnlockLockOwnedByAnotherHost() {
         ExtensibleLockProvider hostA = getLockProvider("host-a");
         ExtensibleLockProvider hostB = getLockProvider("host-b");
         ExtensibleLockProvider hostC = getLockProvider("host-c");
 
-        Optional<SimpleLock> lockA = hostA.lock(lockConfig(LOCK_NAME1, ofMillis(50), ZERO));
-        assertThat(lockA).isNotEmpty();
+        // A zero-length lease expires immediately with either clock.
+        SimpleLock lockA = hostA.lock(lockConfig(LOCK_NAME1, ZERO, ZERO)).orElseThrow();
+        SimpleLock lockB = hostB.lock(lockConfig(LOCK_NAME1)).orElseThrow();
+        Document acquiredByB = getLockDocument(LOCK_NAME1);
+        assertThat(acquiredByB.getString(LOCKED_BY)).isEqualTo("host-b");
+        SimpleLock otherLock = hostA.lock(lockConfig("other")).orElseThrow();
 
-        Thread.sleep(150);
+        lockA.unlock();
 
-        Optional<SimpleLock> lockB = hostB.lock(lockConfig(LOCK_NAME1, ofMinutes(5), ZERO));
-        assertThat(lockB).isNotEmpty();
-        Document beforeStaleUnlock = getLockDocument(LOCK_NAME1);
-        assertThat(beforeStaleUnlock.getString(LOCKED_BY)).isEqualTo("host-b");
-        Date lockUntilBefore = beforeStaleUnlock.getDate(LOCK_UNTIL);
+        assertThat(getLockDocument(LOCK_NAME1)).isEqualTo(acquiredByB);
+        assertThat(hostC.lock(lockConfig(LOCK_NAME1))).isEmpty();
+        assertThat(hostC.lock(lockConfig("other"))).isEmpty();
 
-        lockA.get().unlock();
-
-        assertLocked(LOCK_NAME1);
-        Document afterStaleUnlock = getLockDocument(LOCK_NAME1);
-        assertThat(afterStaleUnlock.getString(LOCKED_BY)).isEqualTo("host-b");
-        assertThat(afterStaleUnlock.getDate(LOCK_UNTIL)).isEqualTo(lockUntilBefore);
-        assertThat(hostC.lock(lockConfig(LOCK_NAME1, ofMinutes(5), ZERO))).isEmpty();
-
-        lockB.get().unlock();
-        assertUnlocked(LOCK_NAME1);
-
-        Optional<SimpleLock> lockC = hostC.lock(lockConfig(LOCK_NAME1, ofMinutes(5), ZERO));
-        assertThat(lockC).isNotEmpty();
+        lockB.unlock();
+        SimpleLock lockC = hostC.lock(lockConfig(LOCK_NAME1)).orElseThrow();
         assertThat(getLockDocument(LOCK_NAME1).getString(LOCKED_BY)).isEqualTo("host-c");
-        lockC.get().unlock();
+        lockC.unlock();
+        otherLock.unlock();
     }
 
     @Override
